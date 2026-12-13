@@ -1,0 +1,42 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan (gitleaks)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks detect --source . --redact --verbose
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Policy-gate unit tests
+        run: python -m unittest discover -s tests -v
+      - name: IaC Guardian scan (fixed must pass)
+        run: python tools/iac_guardian.py terraform/fixed
+      - name: IaC Guardian scan (vulnerable must fail)
+        run: |
+          if python tools/iac_guardian.py terraform/vulnerable; then
+            echo "ERROR: vulnerable examples were not flagged" >&2
+            exit 1
+          fi
+          echo "Vulnerable examples correctly flagged."
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+      - name: Terraform format check
+        run: terraform fmt -check -recursive terraform
+      - name: Terraform validate (fixed only, no backend, never apply)
+        working-directory: terraform/fixed
+        run: |
+          terraform init -backend=false
+          terraform validate
+      - name: Checkov scan (fixed must pass)
+        run: |
+          pip install "checkov>=3.2,<4"
+          checkov -d terraform/fixed --framework terraform
