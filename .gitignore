@@ -1,0 +1,24 @@
+.env
+*.pem
+*.key
+credentials*
+__pycache__/
+.venv/
+.pytest_cache/
+gitleaks-*.json
+gitleaks
+
+# Terraform: never commit state, plans or provider caches
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform/
+.terraform.lock.hcl
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
